@@ -106,6 +106,24 @@ class BackoffCalculatorTest {
         assertThat(backoff.toMillis()).isEqualTo(policy.backoffMaxMs());
     }
 
+    /**
+     * {@code Retry-After: 9223372036854775807} parses to {@code Duration.ofSeconds(Long.MAX_VALUE)},
+     * whose {@code toMillis()} overflows and throws. It must clamp like any other oversized value
+     * rather than blow up the failure-recording path.
+     */
+    @Test
+    void anAbsurdlyLargeRetryAfterIsCappedInsteadOfOverflowing() {
+        assertThatCode(() -> assertThat(calculator.computeWithRetryAfter(
+                1, policy, Duration.ofSeconds(Long.MAX_VALUE)).toMillis())
+                .isEqualTo(policy.backoffMaxMs()))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void aZeroRetryAfterMeansRetryImmediately() {
+        assertThat(calculator.computeWithRetryAfter(3, policy, Duration.ZERO)).isEqualTo(Duration.ZERO);
+    }
+
     @Test
     void aMissingOrNegativeRetryAfterFallsBackToExponentialBackoff() {
         assertThat(calculator.computeWithRetryAfter(2, policy, null).toMillis())

@@ -74,8 +74,9 @@ public class BackoffCalculator {
         if (retryAfter == null || retryAfter.isNegative()) {
             return compute(attempt, policy);
         }
-        long requested = retryAfter.toMillis();
-        long allowed = Math.min(requested, policy.backoffMaxMs());
-        return Duration.ofMillis(Math.max(allowed, 0L));
+        // Compare as Durations before converting: toMillis() throws ArithmeticException past
+        // ~292 million years, and "Retry-After: 9223372036854775807" parses to exactly that.
+        Duration ceiling = Duration.ofMillis(policy.backoffMaxMs());
+        return retryAfter.compareTo(ceiling) > 0 ? ceiling : retryAfter;
     }
 }
