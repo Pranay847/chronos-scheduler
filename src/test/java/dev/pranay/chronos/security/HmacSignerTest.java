@@ -135,6 +135,20 @@ class HmacSignerTest {
                 SECRET, NOW, HmacSigner.DEFAULT_TOLERANCE)).isFalse();
     }
 
+    /** A long that parses fine but is outside Instant's range must be a rejection, not a throw. */
+    @Test
+    void outOfRangeTimestampsAreRejectedRatherThanThrowing() {
+        byte[] body = "{}".getBytes(StandardCharsets.UTF_8);
+        String valid = signer.sign(body, NOW, SECRET);
+
+        for (long ts : new long[] {Long.MAX_VALUE, Long.MIN_VALUE, Instant.MAX.getEpochSecond() + 1}) {
+            assertThat(signer.verify(body, String.valueOf(ts), valid, SECRET, NOW,
+                    HmacSigner.DEFAULT_TOLERANCE))
+                    .as("timestamp %d", ts)
+                    .isFalse();
+        }
+    }
+
     @Test
     void aSignatureWithoutItsVersionPrefixIsRejected() {
         byte[] body = "{}".getBytes(StandardCharsets.UTF_8);

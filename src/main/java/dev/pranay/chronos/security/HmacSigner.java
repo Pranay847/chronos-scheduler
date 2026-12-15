@@ -6,6 +6,7 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
@@ -76,14 +77,14 @@ public class HmacSigner {
             return false;
         }
 
-        long epochSeconds;
+        Instant sent;
         try {
-            epochSeconds = Long.parseLong(timestampHeader.trim());
-        } catch (NumberFormatException e) {
+            // ofEpochSecond throws DateTimeException beyond year ±1e9, which a long easily exceeds;
+            // a hostile timestamp header must fail verification, not escape as an exception.
+            sent = Instant.ofEpochSecond(Long.parseLong(timestampHeader.trim()));
+        } catch (NumberFormatException | DateTimeException e) {
             return false;
         }
-
-        Instant sent = Instant.ofEpochSecond(epochSeconds);
         if (Duration.between(sent, now).abs().compareTo(tolerance) > 0) {
             return false;
         }
