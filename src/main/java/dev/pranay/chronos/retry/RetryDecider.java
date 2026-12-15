@@ -95,11 +95,15 @@ public class RetryDecider {
         }
         String value = header.trim();
 
-        try {
-            long seconds = Long.parseLong(value);
-            return seconds < 0 ? null : Duration.ofSeconds(seconds);
-        } catch (NumberFormatException ignored) {
-            // Not the integer form — fall through to the date form.
+        // delay-seconds is 1*DIGIT (ASCII). Long.parseLong is laxer: it takes "+120" and non-ASCII
+        // digits (e.g. Arabic-Indic), so gate on the grammar first. A run of digits too long for a long is
+        // still a (very long) delay, so saturate it and let the caller clamp to the policy ceiling.
+        if (value.chars().allMatch(c -> c >= '0' && c <= '9')) {
+            try {
+                return Duration.ofSeconds(Long.parseLong(value));
+            } catch (NumberFormatException overflow) {
+                return Duration.ofSeconds(Long.MAX_VALUE);
+            }
         }
 
         try {

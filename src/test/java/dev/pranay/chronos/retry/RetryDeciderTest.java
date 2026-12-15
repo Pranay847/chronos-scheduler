@@ -93,6 +93,21 @@ class RetryDeciderTest {
         assertThat(decider.parseRetryAfter(past)).isEqualTo(Duration.ZERO);
     }
 
+    /** RFC 9110 delay-seconds is ASCII digits only; Long.parseLong alone would accept these. */
+    @Test
+    void retryAfterSecondsMustBePlainAsciiDigits() {
+        assertThat(decider.parseRetryAfter("+120")).isNull();
+        assertThat(decider.parseRetryAfter("-5")).isNull();
+        assertThat(decider.parseRetryAfter("١٢٠")).as("Arabic-Indic 120").isNull();
+        assertThat(decider.parseRetryAfter(" 0 ")).isEqualTo(Duration.ZERO);
+    }
+
+    @Test
+    void retryAfterSecondsTooLargeForALongSaturatesInsteadOfBeingIgnored() {
+        assertThat(decider.parseRetryAfter("99999999999999999999"))
+                .isEqualTo(Duration.ofSeconds(Long.MAX_VALUE));
+    }
+
     @Test
     void unparseableRetryAfterIsIgnoredRatherThanFatal() {
         assertThat(decider.parseRetryAfter("soon-ish")).isNull();
